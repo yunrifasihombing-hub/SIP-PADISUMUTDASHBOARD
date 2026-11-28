@@ -1,3 +1,6 @@
+import base64
+import os
+
 import pandas as pd
 import plotly.express as px
 import psycopg2
@@ -31,19 +34,97 @@ WARNA_KARTU = {
 
 st.markdown("""
 <style>
-[data-testid="stSidebar"] {background-color: #E8F5E9;}
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+.stApp {
+    background: linear-gradient(160deg, #E8F5E9 0%, #F1F8E9 40%, #FFFDE7 100%);
+    background-attachment: fixed;
+}
+[data-testid="stHeader"] {background: transparent;}
+[data-testid="stSidebar"] {background-color: #C8E6C9;}
+[data-testid="stSidebar"] a {color: #1B5E20; font-weight: 600;}
+.stPlotlyChart, [data-testid="stDataFrame"] {
+    background: #FFFFFF; border-radius: 14px; padding: 8px;
+    box-shadow: 0 1px 4px rgba(27, 94, 32, 0.12);
+}
 .banner {background: #2E7D32; color: #FFFFFF; border-radius: 16px; padding: 28px 32px; margin-bottom: 8px;}
 .banner h1 {color: #FFFFFF; margin: 0; font-size: 40px;}
 .banner p {color: #E8F5E9; margin: 6px 0 0 0; font-size: 17px;}
-.kartu {border-radius: 14px; padding: 18px 20px; height: 100%;}
+.kartu {border-radius: 14px; padding: 18px 20px; height: 100%; box-shadow: 0 1px 4px rgba(27, 94, 32, 0.12);}
 .kartu .label {font-size: 14px; color: #37474F;}
 .kartu .nilai {font-size: 30px; font-weight: 700; margin: 4px 0;}
 .kartu .catatan {font-size: 13px; color: #455A64;}
-.alur {display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:14px;}
-.alur span.kotak {border-radius:8px; padding:8px 12px; color:#FFFFFF; font-weight:600;}
 h2 {color: #1B5E20;}
+
+/* Font */
+.stApp :not([data-testid="stIconMaterial"]):not([class="material"]):not([class*="Icon"]) {
+    font-family: 'Poppins', sans-serif !important;
+}
+
+/* Menu sidebar berbentuk kotak */
+.menu-judul {font-size: 13px; font-weight: 700; letter-spacing: 0.08em; color: #1B5E20; margin: 8px 0 10px;}
+.menu {display: flex; flex-direction: column; gap: 8px;}
+.menu a {
+    display: block;
+    background: #FFFFFF;
+    color: #1B5E20 !important;
+    text-decoration: none !important;
+    font-weight: 600;
+    font-size: 15px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border-left: 5px solid #2E7D32;
+    box-shadow: 0 1px 3px rgba(27, 94, 32, 0.15);
+    transition: background 0.2s, color 0.2s;
+}
+.menu a:hover {background: #2E7D32; color: #FFFFFF !important;}
 </style>
 """, unsafe_allow_html=True)
+
+
+# ---------------------------------------------------------------
+# GAMBAR LATAR SAWAH (DIBURAMKAN)
+# Simpan foto bernama sawah.jpg (atau sawah.jpeg / sawah.png) di folder
+# yang sama dengan app.py. Kalau foto tidak ada, latar tetap gradasi hijau.
+# ---------------------------------------------------------------
+def pasang_latar():
+    # Cari file gambar yang namanya diawali "sawah" (sawah.jpg, sawah.jpg.jpeg, sawah.png, dll)
+    folder = os.path.dirname(os.path.abspath(_file)) if "file_" in globals() else "."
+    kandidat = sorted(
+        os.path.join(folder, f) for f in os.listdir(folder)
+        if f.lower().startswith("sawah") and f.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
+    )
+    for nama in kandidat:
+        if os.path.isfile(nama):
+            jenis = "png" if nama.lower().endswith(".png") else ("webp" if nama.lower().endswith(".webp") else "jpeg")
+            with open(nama, "rb") as f:
+                isi = base64.b64encode(f.read()).decode()
+            st.markdown(f"""
+            <style>
+            .stApp::before {{
+                content: "";
+                position: fixed;
+                inset: 0;
+                background-image:
+                    linear-gradient(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.45)),
+                    url("data:image/{jenis};base64,{isi}");
+                background-size: cover;
+                background-position: center;
+                filter: blur(6px);
+                transform: scale(1.08);
+                z-index: 0;
+            }}
+            [data-testid="stAppViewContainer"], [data-testid="stHeader"] {{
+                position: relative;
+                z-index: 1;
+                background: transparent;
+            }}
+            [data-testid="stSidebar"] {{background-color: rgba(200, 230, 201, 0.92);}}
+            </style>
+            """, unsafe_allow_html=True)
+            return
+
+
+pasang_latar()
 
 
 def kartu(kolom, label, nilai, catatan="", warna="hijau", warna_nilai=None):
@@ -105,15 +186,6 @@ def ambil_neraca():
     return df
 
 
-@st.cache_data(ttl=600)
-def ambil_sumut():
-    kolom = ["tahun", "produksi_ton", "jumlah_penduduk"]
-    df = query("SELECT tahun, produksi_ton, jumlah_penduduk FROM data_sumut", kolom)
-    df["produksi_ton"] = pd.to_numeric(df["produksi_ton"], errors="coerce")
-    df["tahun"] = df["tahun"].astype(int)
-    return df
-
-
 try:
     df = ambil_produksi()
 except Exception as e:
@@ -130,24 +202,22 @@ try:
 except Exception:
     neraca = pd.DataFrame()
 
-try:
-    sumut = ambil_sumut()
-except Exception:
-    sumut = pd.DataFrame()
-
 daftar_tahun = sorted(df["tahun"].unique())
 
 # ---------------------------------------------------------------
 # SIDEBAR
 # ---------------------------------------------------------------
 tahun = st.sidebar.selectbox("Pilih Tahun", daftar_tahun, index=len(daftar_tahun) - 1)
-st.sidebar.markdown("*MENU*")
 st.sidebar.markdown(
-    "- [Dashboard Sumatera Utara](#ringkasan)\n"
-    "- [Sebaran & Kontribusi](#sebaran)\n"
-    "- [Peringatan Penurunan](#peringatan)\n"
-    "- [Neraca Beras](#neraca)\n"
-    "- [Detail Kabupaten/Kota](#detail)"
+    '<div class="menu-judul">MENU</div>'
+    '<div class="menu">'
+    '<a href="#ringkasan">📊 Dashboard Sumatera Utara</a>'
+    '<a href="#sebaran">🗺️ Sebaran &amp; Kontribusi</a>'
+    '<a href="#peringatan">⚠️ Peringatan Penurunan</a>'
+    '<a href="#neraca">🍚 Neraca Beras</a>'
+    '<a href="#detail">🔎 Detail Kabupaten/Kota</a>'
+    '</div>',
+    unsafe_allow_html=True,
 )
 st.sidebar.caption(
     "Sumber: BPS Provinsi Sumatera Utara. Produksi dalam ton Gabah Kering Giling (GKG). "
@@ -189,20 +259,6 @@ kartu(k2, "Luas Panen", f"{angka(total_luas)} ha", "Seluruh kabupaten/kota", "bi
 kartu(k3, "Produktivitas Rata-rata", f"{angka(produktivitas, 2)} ku/ha", "Produksi ÷ luas panen", "kuning")
 kartu(k4, "Kabupaten/Kota", f"{jumlah_wilayah}", "25 kabupaten, 8 kota", "ungu")
 st.write("")
-
-if not sumut.empty and tahun in sumut["tahun"].values:
-    resmi = sumut.loc[sumut["tahun"] == tahun, "produksi_ton"].iloc[0]
-    selisih = total_produksi - resmi
-    if abs(selisih) < 1:
-        st.success(
-            f"Total gabungan {jumlah_wilayah} kabupaten/kota sama persis dengan angka resmi "
-            f"BPS Sumut {tahun} ({angka(resmi, 2)} ton), jadi penggabungan data dari Neon sudah benar."
-        )
-    else:
-        st.warning(
-            f"Total gabungan kabupaten/kota berbeda {angka(selisih, 2)} ton dari angka resmi "
-            f"BPS Sumut {tahun} ({angka(resmi, 2)} ton). Periksa kembali data per kabupaten/kota."
-        )
 
 # ---------------------------------------------------------------
 # NERACA BERAS SUMATERA UTARA (RINGKAS)
@@ -406,19 +462,3 @@ with st.expander("Lihat semua data produksi padi"):
         "⬇️ Unduh CSV", df.to_csv(index=False).encode("utf-8"),
         file_name="produksi_padi_sumut.csv", mime="text/csv",
     )
-
-# ---------------------------------------------------------------
-# ALUR DATA
-# ---------------------------------------------------------------
-st.divider()
-st.markdown("*Alur data*")
-st.markdown(
-    '<div class="alur">'
-    '<span class="kotak" style="background:#2E7D32">33 database kabupaten/kota (Neon)</span><span>→</span>'
-    '<span class="kotak" style="background:#1565C0">Penggabungan (Google Colab)</span><span>→</span>'
-    '<span class="kotak" style="background:#6A1B9A">Database pusat (Neon)</span><span>→</span>'
-    '<span class="kotak" style="background:#B26A00">Website (Streamlit, kode di GitHub)</span>'
-    '</div>',
-    unsafe_allow_html=True,
-)
-st.caption("Data: BPS Provinsi Sumatera Utara, Susenas BPS (Kementan). Angka neraca beras adalah estimasi.")
