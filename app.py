@@ -127,6 +127,58 @@ def pasang_latar():
 pasang_latar()
 
 
+# ---------------------------------------------------------------
+# HALAMAN COVER (DITAMPILKAN SEBELUM HALAMAN UTAMA)
+# ---------------------------------------------------------------
+if "sudah_masuk" not in st.session_state:
+    st.session_state.sudah_masuk = False
+
+if not st.session_state.sudah_masuk:
+    st.markdown("""
+    <style>
+    [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"] {display: none;}
+    .cover {
+        background: rgba(255, 255, 255, 0.82);
+        border-radius: 24px;
+        padding: 56px 40px;
+        margin: 8vh auto 24px auto;
+        max-width: 760px;
+        text-align: center;
+        box-shadow: 0 6px 24px rgba(27, 94, 32, 0.18);
+    }
+    .cover .ikon {font-size: 64px;}
+    .cover .sambut {font-size: 20px; color: #2E7D32; font-weight: 600; margin-top: 8px;}
+    .cover h1 {font-size: 44px; color: #1B5E20; margin: 6px 0 4px; line-height: 1.2;}
+    .cover .sub {font-size: 17px; color: #37474F; margin: 0 0 20px;}
+    .cover .kelompok {
+        display: inline-block; background: #2E7D32; color: #FFFFFF;
+        border-radius: 999px; padding: 8px 22px; font-weight: 600; font-size: 16px;
+    }
+    div.stButton > button {
+        width: 100%;
+        background: #F9A825; color: #1B1B1B; font-weight: 700; font-size: 18px;
+        border: none; border-radius: 14px; padding: 14px 32px;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.15);
+    }
+    div.stButton > button:hover {background: #2E7D32; color: #FFFFFF;}
+    </style>
+    <div class="cover">
+        <div class="ikon">🌾</div>
+        <div class="sambut">Selamat Datang di</div>
+        <h1>Website Produksi Padi<br>Sumatera Utara</h1>
+        <p class="sub">Sistem Informasi Produksi dan Neraca Beras Kabupaten/Kota</p>
+        <span class="kelompok">Oleh Kelompok 3</span>
+    </div>
+    """, unsafe_allow_html=True)
+
+    kiri, tengah, kanan = st.columns([1, 1, 1])
+    with tengah:
+        if st.button("Masuk ke Halaman Utama ➜"):
+            st.session_state.sudah_masuk = True
+            st.rerun()
+    st.stop()
+
+
 def kartu(kolom, label, nilai, catatan="", warna="hijau", warna_nilai=None):
     """Kartu angka berwarna."""
     latar, utama = WARNA_KARTU[warna]
@@ -219,6 +271,10 @@ st.sidebar.markdown(
     '</div>',
     unsafe_allow_html=True,
 )
+if st.sidebar.button("🏠 Kembali ke Cover"):
+    st.session_state.sudah_masuk = False
+    st.rerun()
+
 st.sidebar.caption(
     "Sumber: BPS Provinsi Sumatera Utara. Produksi dalam ton Gabah Kering Giling (GKG). "
     "Konsumsi beras: Susenas BPS (Kementan)."
