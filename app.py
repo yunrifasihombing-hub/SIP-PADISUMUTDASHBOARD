@@ -12,16 +12,50 @@ st.set_page_config(
     layout="wide",
 )
 
-BIRU = "#0068C9"
-HIJAU = "#29B09D"
-MERAH = "#FF2B2B"
+BIRU = "#1565C0"
+HIJAU = "#2E7D32"
+MERAH = "#C62828"
+KUNING = "#F9A825"
+PALET = ["#2E7D32", "#1565C0", "#F9A825", "#C62828", "#6A1B9A",
+         "#00838F", "#EF6C00", "#AD1457", "#558B2F", "#4527A0"]
+
+# Warna kartu: (latar, garis kiri/teks angka)
+WARNA_KARTU = {
+    "hijau": ("#E8F5E9", "#2E7D32"),
+    "biru": ("#E3F2FD", "#1565C0"),
+    "kuning": ("#FFF8E1", "#B26A00"),
+    "ungu": ("#F3E5F5", "#6A1B9A"),
+    "merah": ("#FFEBEE", "#C62828"),
+    "tosca": ("#E0F7FA", "#00695C"),
+}
 
 st.markdown("""
 <style>
+[data-testid="stSidebar"] {background-color: #E8F5E9;}
+.banner {background: #2E7D32; color: #FFFFFF; border-radius: 16px; padding: 28px 32px; margin-bottom: 8px;}
+.banner h1 {color: #FFFFFF; margin: 0; font-size: 40px;}
+.banner p {color: #E8F5E9; margin: 6px 0 0 0; font-size: 17px;}
+.kartu {border-radius: 14px; padding: 18px 20px; height: 100%;}
+.kartu .label {font-size: 14px; color: #37474F;}
+.kartu .nilai {font-size: 30px; font-weight: 700; margin: 4px 0;}
+.kartu .catatan {font-size: 13px; color: #455A64;}
 .alur {display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:14px;}
-.alur span.kotak {border:1px solid #D5DAE5; border-radius:8px; padding:8px 12px;}
+.alur span.kotak {border-radius:8px; padding:8px 12px; color:#FFFFFF; font-weight:600;}
+h2 {color: #1B5E20;}
 </style>
 """, unsafe_allow_html=True)
+
+
+def kartu(kolom, label, nilai, catatan="", warna="hijau", warna_nilai=None):
+    """Kartu angka berwarna."""
+    latar, utama = WARNA_KARTU[warna]
+    kolom.markdown(
+        f'<div class="kartu" style="background:{latar}; border-left:6px solid {utama};">'
+        f'<div class="label">{label}</div>'
+        f'<div class="nilai" style="color:{warna_nilai or utama};">{nilai}</div>'
+        f'<div class="catatan">{catatan}</div></div>',
+        unsafe_allow_html=True,
+    )
 
 
 def angka(x, desimal=0):
@@ -127,10 +161,12 @@ jumlah_wilayah = data_tahun["kabupaten"].nunique()
 # ---------------------------------------------------------------
 # JUDUL
 # ---------------------------------------------------------------
-st.title("🌾 SIP-PADI SUMATERA UTARA")
-st.markdown("*Sistem Informasi Produksi dan Neraca Beras Kabupaten/Kota Provinsi Sumatera Utara*")
-st.caption("Dashboard pemantauan untuk Dinas Pertanian dan Dinas Ketahanan Pangan")
-st.divider()
+st.markdown(
+    '<div class="banner"><h1>🌾 SIP-PADI SUMATERA UTARA</h1>'
+    '<p><b>Sistem Informasi Produksi dan Neraca Beras Kabupaten/Kota Provinsi Sumatera Utara</b></p>'
+    '<p>Dashboard pemantauan untuk Dinas Pertanian dan Dinas Ketahanan Pangan</p></div>',
+    unsafe_allow_html=True,
+)
 
 # ---------------------------------------------------------------
 # RINGKASAN PRODUKSI
@@ -141,16 +177,18 @@ total_produksi = data_tahun["produksi_ton"].sum()
 total_luas = data_tahun["luas_panen_ha"].sum()
 produktivitas = total_produksi / total_luas * 10 if total_luas else 0
 
-delta = None
+delta = ""
 if not data_lalu.empty and data_lalu["produksi_ton"].sum() > 0:
     lalu = data_lalu["produksi_ton"].sum()
-    delta = f"{angka((total_produksi - lalu) / lalu * 100, 2)}% dari {tahun - 1}"
+    ubah = (total_produksi - lalu) / lalu * 100
+    delta = f"{'▲' if ubah >= 0 else '▼'} {angka(abs(ubah), 2)}% dari {tahun - 1}"
 
 k1, k2, k3, k4 = st.columns(4)
-k1.metric(f"Total Produksi {tahun}", f"{angka(total_produksi)} ton", delta, border=True)
-k2.metric("Luas Panen", f"{angka(total_luas)} ha", border=True)
-k3.metric("Produktivitas Rata-rata", f"{angka(produktivitas, 2)} ku/ha", border=True)
-k4.metric("Kabupaten/Kota", jumlah_wilayah, border=True)
+kartu(k1, f"Total Produksi {tahun}", f"{angka(total_produksi)} ton", delta, "hijau")
+kartu(k2, "Luas Panen", f"{angka(total_luas)} ha", "Seluruh kabupaten/kota", "biru")
+kartu(k3, "Produktivitas Rata-rata", f"{angka(produktivitas, 2)} ku/ha", "Produksi ÷ luas panen", "kuning")
+kartu(k4, "Kabupaten/Kota", f"{jumlah_wilayah}", "25 kabupaten, 8 kota", "ungu")
+st.write("")
 
 if not sumut.empty and tahun in sumut["tahun"].values:
     resmi = sumut.loc[sumut["tahun"] == tahun, "produksi_ton"].iloc[0]
@@ -183,12 +221,13 @@ else:
     konsumsi = neraca_tahun["konsumsi_kg_per_kapita"].iloc[0]
 
     n1, n2, n3, n4 = st.columns(4)
-    n1.metric("Produksi Beras", f"{angka(beras)} ton", "Padi × 57%", delta_color="off", border=True)
-    n2.metric("Kebutuhan Beras", f"{angka(butuh)} ton",
-              f"{angka(penduduk / 1e6, 2)} juta jiwa × {angka(konsumsi, 2)} kg", delta_color="off", border=True)
-    n3.metric("Neraca", f"{angka(sisa)} ton", "Surplus" if sisa >= 0 else "Defisit",
-              delta_color="normal" if sisa >= 0 else "inverse", border=True)
-    n4.metric("Rasio Swasembada", f"{angka(rasio, 1)}%", "Produksi ÷ kebutuhan", delta_color="off", border=True)
+    warna_status = "hijau" if sisa >= 0 else "merah"
+    kartu(n1, "Produksi Beras", f"{angka(beras)} ton", "Padi × 57%", "tosca")
+    kartu(n2, "Kebutuhan Beras", f"{angka(butuh)} ton",
+          f"{angka(penduduk / 1e6, 2)} juta jiwa × {angka(konsumsi, 2)} kg", "biru")
+    kartu(n3, "Neraca", f"{angka(sisa)} ton", "Surplus" if sisa >= 0 else "Defisit", warna_status)
+    kartu(n4, "Rasio Swasembada", f"{angka(rasio, 1)}%", "Produksi ÷ kebutuhan", warna_status)
+    st.write("")
 
 # ---------------------------------------------------------------
 # SEBARAN PRODUKSI
@@ -202,22 +241,23 @@ with kiri:
         top10, x="produksi_ton", y="kabupaten", orientation="h", text="produksi_ton",
         title=f"10 Produsen Terbesar {tahun} (ton)",
         labels={"produksi_ton": "Produksi (ton)", "kabupaten": ""},
-        color_discrete_sequence=[BIRU],
+        color="kabupaten", color_discrete_sequence=PALET,
     )
     fig.update_traces(texttemplate="%{text:,.0f}", textposition="outside", cliponaxis=False)
-    fig.update_layout(height=450, separators=",.")
+    fig.update_layout(height=450, separators=",.", showlegend=False)
     st.plotly_chart(fig)
 
 with kanan:
     tren = df[df["tahun"] >= 2018].groupby("tahun", as_index=False)["produksi_ton"].sum()
     tren["produksi_juta_ton"] = tren["produksi_ton"] / 1e6
-    fig = px.line(
+    fig = px.area(
         tren, x="tahun", y="produksi_juta_ton", markers=True,
         title="Tren Produksi Sumatera Utara (juta ton)",
         labels={"tahun": "", "produksi_juta_ton": "Juta ton"},
-        color_discrete_sequence=[BIRU],
+        color_discrete_sequence=[HIJAU],
     )
     fig.update_xaxes(dtick=1)
+    fig.update_yaxes(range=[tren["produksi_juta_ton"].min() * 0.95, tren["produksi_juta_ton"].max() * 1.03])
     fig.update_layout(height=450, separators=",.")
     st.plotly_chart(fig)
 
@@ -318,9 +358,10 @@ baris_kab = data_kab[data_kab["tahun"] == tahun]
 if not baris_kab.empty:
     b = baris_kab.iloc[0]
     d1, d2, d3 = st.columns(3)
-    d1.metric(f"Produksi {tahun}", f"{angka(b['produksi_ton'])} ton", border=True)
-    d2.metric(f"Luas Panen {tahun}", f"{angka(b['luas_panen_ha'])} ha", border=True)
-    d3.metric(f"Produktivitas {tahun}", f"{angka(b['produktivitas_ku_ha'], 2)} ku/ha", border=True)
+    kartu(d1, f"Produksi {tahun}", f"{angka(b['produksi_ton'])} ton", pilih, "hijau")
+    kartu(d2, f"Luas Panen {tahun}", f"{angka(b['luas_panen_ha'])} ha", pilih, "biru")
+    kartu(d3, f"Produktivitas {tahun}", f"{angka(b['produktivitas_ku_ha'], 2)} ku/ha", pilih, "kuning")
+    st.write("")
 
 g1, g2 = st.columns(2)
 with g1:
@@ -328,6 +369,7 @@ with g1:
         data_kab, x="tahun", y="produksi_ton", markers=True, title=f"Tren Produksi {pilih}",
         labels={"tahun": "", "produksi_ton": "Produksi (ton)"}, color_discrete_sequence=[BIRU],
     )
+    fig.update_traces(line_width=3, marker_size=9)
     fig.update_xaxes(dtick=1)
     st.plotly_chart(fig)
 with g2:
@@ -372,10 +414,10 @@ st.divider()
 st.markdown("*Alur data*")
 st.markdown(
     '<div class="alur">'
-    '<span class="kotak">33 database kabupaten/kota (Neon)</span><span>→</span>'
-    '<span class="kotak">Penggabungan (Google Colab)</span><span>→</span>'
-    '<span class="kotak">Database pusat (Neon)</span><span>→</span>'
-    '<span class="kotak">Website (Streamlit, kode di GitHub)</span>'
+    '<span class="kotak" style="background:#2E7D32">33 database kabupaten/kota (Neon)</span><span>→</span>'
+    '<span class="kotak" style="background:#1565C0">Penggabungan (Google Colab)</span><span>→</span>'
+    '<span class="kotak" style="background:#6A1B9A">Database pusat (Neon)</span><span>→</span>'
+    '<span class="kotak" style="background:#B26A00">Website (Streamlit, kode di GitHub)</span>'
     '</div>',
     unsafe_allow_html=True,
 )
